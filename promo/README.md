@@ -1,8 +1,10 @@
 # 宣传片
 
-`miyu-promo.mp4`：60 秒、1920×1080、30 fps。画面用仓库 `assets/` 里的截图和性能图，排版照官网 <https://miyu-agent.github.io/> 的样式：纸面和墨色两种颜色、Martian Mono 配 Noto Sans SC、斜线阴影、硬边卡片。
+成片（60 秒、1920×1080、30 fps）不随仓库提交：17.5 MB 的二进制会让克隆和源码归档变大，而且一旦进入 Git 历史就删不掉。请从 GitHub Release 附件下载，或在本地用下面的脚本重新生成。
 
-`miyu-promo-poster.jpg` 是它的封面帧，给文档嵌入用。
+`miyu-promo-poster.jpg` 是封面帧，给文档嵌入用。
+
+画面用仓库 `assets/` 里的截图和性能图，排版照官网 <https://miyu-agent.github.io/> 的样式：纸面和墨色两种颜色、Martian Mono 配 Noto Sans SC、斜线阴影、硬边卡片。
 
 ## 重新生成
 
@@ -12,6 +14,8 @@
 ./build.sh            # 官网的浅色配色，输出 miyu-promo.mp4
 ./build.sh dark       # 官网的深色配色，输出 miyu-promo-dark.mp4
 ```
+
+生成出来的 `miyu-promo*.mp4` 已在 `.gitignore` 里，不会误提交。
 
 全流程半分钟左右。
 
