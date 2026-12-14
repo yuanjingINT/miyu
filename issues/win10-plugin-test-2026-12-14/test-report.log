@@ -1,0 +1,31 @@
+# Windows 桌面版插件下载测试 - 证据日志
+
+日期: 2026-12-14 18:39 (UTC+8)
+
+## MSI 校验
+miyu-agent-desktop-2026.12.1-windows-x86_64.msi 139554816 bytes
+SHA256 166607be5b949e04a5ebdc8445c049dfad4e4f28b5512c840c57c4343cbc4bf4 (与官方 SHA256SUMS 一致)
+
+## 界面操作
+设置 -> 下载软件 -> 点击安装(实际装上 acp,非预期计算器,祖先匹配偏差)
+UI 状态: 准备中 -> 已安装; 已安装计数 2->3
+
+## core.log (下载完成时段)
+2026-12-14 18:39:53.620 INFO packages package recorded  package=acp
+2026-12-14 18:39:54.357 INFO packages package installed package=acp
+
+## 落盘文件 C:\Users\yuanjin\.miyu\opt\acp\ (18:39:53)
+package.toml            2779B AE34CCECB916B26CEB30AB211A9824A2FCA6B1692335D758FAF87355F89A56C0
+scripts\_acp.py          31122B DCEF9BD37129BF3E5DB5E516D75DAAAE8EEBE9F87FD96F2B956EF785B749C795
+scripts\acp_check.py      2867B 0DA9CF509F3FA8F92688FEE477FAAF800A583DE22E760DC9FFA3708A652162D4
+scripts\acp_status.py     1760B 6B722D372657D611022CAD261BA4CE697892A997D6B08A9FADCA2BA1944D1BB4
+scripts\compress.py       1234B 1991F58E8F493ED9A826AD9CD42E35D767F837CF29EC5A04A07D95372327C582
+scripts\decompress.py     1303B AE7D3636D79B4763B69F764473397F605EC85171ED0B74AD77118F87A16695D0
+scripts\search_context.py  972B E440718F95834DD22AEAD80C45F6FECCC68A28895CA1370CB671F8AFBF041180
+
+## 环境
+Win10 19045 x64 (22H2) 简体中文, miyu-win10-test, NAT(e1000e 10.0.2.15), 无代理
+
+## 附带观察: 首次引导卡在 02/08
+冷启动时卡在选择模型供应商(转圈),core.log 无报错;目录刷新 17:32:16 完成(330 providers/10101 models)
+干净重启后该步秒开; guest 到 models.dev/api.json 实测 >=30s 仅 3.4MB(超时); 未复现,不下强结论
