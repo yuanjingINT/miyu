@@ -1,0 +1,56 @@
+# Deepin 25.2 特供版（分支 deepin/25.2）的 CI：在 Deepin 25.2 容器里编、查 glibc 基线、真装一遍。
+# 上游的 linux-packages.yml 不动（它只认 Ubuntu 24.04 / Debian 13 等 glibc 2.39+ 的基线）。
+# 不在 job 级用 container:（Deepin 镜像里不一定有 git / Node，actions/checkout 会起不来）；
+# 改成在 ubuntu runner 上用 docker 跑 Deepin 容器，和本地 packaging/deepin/build.sh 同一套脚本。
+name: deepin-packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["deepin/**"]
+    paths:
+      - "packaging/deepin/**"
+      - "packaging/linux/nfpm/**"
+      - "packaging/linux/test-packages.sh"
+      - "xtask/src/linux_packages.rs"
+      - "xtask/src/linux_packages/**"
+      - ".github/workflows/deepin-packages.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deepin-25-2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      DEEPIN_IMAGE: linuxdeepin/deepin:crimson
+    steps:
+      - uses: actions/checkout@v7
+      - name: 拉 Deepin 25.2 镜像并核对 glibc 是 2.38
+        run: |
+          set -eu
+          docker pull "${DEEPIN_IMAGE}"
+          docker run --rm "${DEEPIN_IMAGE}" sh -c 'getconf GNU_LIBC_VERSION; cat /etc/os-release | head -3'
+      - name: 构建、查包、glibc 门禁
+        run: |
+          set -eu
+          docker run --rm --network host \
+            -v "${PWD}:/work" -w /work \
+            -e "DEEPIN_MIRROR=${DEEPIN_MIRROR:-}" \
+            -e "GITHUB_PROXY=${GITHUB_PROXY:-}" \
+            "${DEEPIN_IMAGE}" sh packaging/deepin/build-in-container.sh
+      - name: 干净装一遍（test-packages.sh + miyu check）
+        run: |
+          set -eu
+          docker run --rm --network host \
+            -v "${PWD}:/work" -w /work \
+            -e "DEEPIN_MIRROR=${DEEPIN_MIRROR:-}" \
+            "${DEEPIN_IMAGE}" sh packaging/deepin/test-in-container.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deepin-25.2-packages
+          path: |
+            target/deepin-packages/main/*.deb
+            target/deepin-packages/next/*.deb
+          if-no-files-found: error
