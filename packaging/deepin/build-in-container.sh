@@ -20,6 +20,10 @@ set -eu
 repo=$(repo_root "$0")
 cd "$repo"
 ensure_dpkg_admin
+# /work 是从宿主机挂进来的：GitHub 托管 runner 上用 docker 跑容器时，宿主的 checkout 属于 runner 用户（uid 不走
+# root），容器里的 git 会报 `dubious ownership in repository at '/work'`。只给这棵检出加 safe.directory，写进容器里的
+# 全局 git 配置，不碰宿主机，也不影响别的目录。
+git config --file "${HOME}/.gitconfig" --add safe.directory "${repo}"
 
 BASELINE="${MIYU_DEEPIN_GLIBC:-2.38}"
 VERSION=$(read_version "$repo")
