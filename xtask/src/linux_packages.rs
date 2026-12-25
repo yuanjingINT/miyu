@@ -1,11 +1,12 @@
-//! `cargo xtask linux-packages <标签> --dist <零件目录> [--out <目录>] [--nfpm <程序>] [--next]`（施工 RL-9，打包施工单 v2
+//! `cargo xtask linux-packages <标签> --dist <零件目录> [--out <目录>] [--nfpm <程序>] [--glibc <版本>] [--next]`（施工 RL-9，打包施工单 v2
 //! 第四节）：照 `cargo xtask dist` 打的 Linux 零件，打 Release 里的 deb、rpm，摆好 pacman 包的模板。
 //!
 //! 1. 在 `--dist` 里找每种 Linux 架构的四份零件：`miyu-core-<版本>-linux-<架构>.tar.gz`、`tui-…`、`webui-…`、
 //!    `miyu-applet-<版本>-linux-<架构>.tar.gz`（有核心那一份的架构才打，一种都没有的报错），解进 `<out>/work/<架构>/` 的
 //!    `core/`、`tui/`、`webui/`、`applet/`，旁边写 `install-deb.toml`、`install-rpm.toml`。
 //! 2. 填 `packaging/linux/nfpm/<包>.yaml`（[`PACKAGES`]），交给 nfpm 打 `<包>-<版本>-linux-<架构>.deb`、`.rpm`；终端版虚包
-//!    `miyu-agent` 只打一份，架构写 `any`。版本照 deb、rpm 都认的写法（[`package_version`]：`-` 换成 `~`）。
+//!    `miyu-agent` 只打一份，架构写 `any`。版本照 deb、rpm 都认的写法（[`package_version`]：`-` 换成 `~`）。glibc 依赖照
+//!    `--glibc` 填（默认 2.39，上游基线；Deepin 特供版写 2.38），模板里的 `@GLIBC@` 换成它。
 //! 3. 照零件的哈希填 `packaging/aur/<包>/PKGBUILD.in`（和 AUR 共用一份模板，`@CHANNEL@` 填 `pacman`），放在
 //!    `<out>/pacman/<包>/PKGBUILD`。在 Arch 的容器里由 `packaging/linux/makepkg.sh` 打：源文件照 `.SRCINFO` 从零件目录拷进来，
 //!    makepkg 见到已经在的就不下载，所以 Release 还没公开也打得了。
@@ -45,6 +46,7 @@ struct Options {
     dist: PathBuf,
     out: Option<PathBuf>,
     nfpm: String,
+    glibc: String,
     next: bool,
 }
 
@@ -144,6 +146,7 @@ fn nfpm_values(
         ("PARTS".to_string(), slashed(parts)),
         ("REPO".to_string(), slashed(root)),
         ("CHANNEL".to_string(), format.to_string()),
+        ("GLIBC".to_string(), options.glibc.clone()),
     ]
 }
 
@@ -297,11 +300,12 @@ pub(crate) fn install_toml(channel: &str) -> String {
 }
 
 fn options(args: &[String]) -> Result<Options, String> {
-    let usage = "用法：cargo xtask linux-packages <标签> --dist <零件目录> [--out <目录>] [--nfpm <程序>] [--next]";
+    let usage = "用法：cargo xtask linux-packages <标签> --dist <零件目录> [--out <目录>] [--nfpm <程序>] [--glibc <版本>] [--next]";
     let mut tag = None;
     let mut dist = None;
     let mut out = None;
     let mut nfpm = "nfpm".to_string();
+    let mut glibc = "2.39".to_string();
     let mut next = false;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -309,6 +313,7 @@ fn options(args: &[String]) -> Result<Options, String> {
             "--dist" => dist = Some(PathBuf::from(rest.next().ok_or(usage)?)),
             "--out" => out = Some(PathBuf::from(rest.next().ok_or(usage)?)),
             "--nfpm" => nfpm = rest.next().ok_or(usage)?.clone(),
+            "--glibc" => glibc = rest.next().ok_or(usage)?.clone(),
             "--next" => next = true,
             other if tag.is_none() && !other.starts_with("--") => tag = Some(other.to_string()),
             other => return Err(format!("不认识的参数 {other}；{usage}")),
@@ -320,13 +325,32 @@ fn options(args: &[String]) -> Result<Options, String> {
         .filter(|rest| !rest.is_empty())
         .ok_or_else(|| format!("标签要是 v<版本>，写的是 {tag}"))?
         .to_string();
+    if !valid_glibc(&glibc) {
+        return Err(format!(
+            "glibc 版本写的是 {glibc}，要像 2.39 这样是数字点数字"
+        ));
+    }
     Ok(Options {
         version,
         dist: dist.ok_or(usage)?,
         out,
         nfpm,
+        glibc,
         next,
     })
+}
+
+/// `--glibc` 的写法：数字点数字，例如 2.39、2.38；填进 nfpm 和 rpm 的依赖里。
+fn valid_glibc(text: &str) -> bool {
+    let mut parts = text.split('.');
+    matches!(
+        (parts.next(), parts.next(), parts.next()),
+        (Some(major), Some(minor), None)
+            if !major.is_empty()
+                && !minor.is_empty()
+                && major.bytes().all(|b| b.is_ascii_digit())
+                && minor.bytes().all(|b| b.is_ascii_digit())
+    )
 }
 
 /// 路径写进 YAML：一律 `/`。

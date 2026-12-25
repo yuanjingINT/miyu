@@ -102,6 +102,7 @@ fn the_command_line_wants_a_tag_and_the_parts() {
             dist: PathBuf::from("d"),
             out: None,
             nfpm: "nfpm".to_string(),
+            glibc: "2.39".to_string(),
             next: true,
         }
     );
@@ -116,6 +117,27 @@ fn the_command_line_wants_a_tag_and_the_parts() {
             .unwrap_err()
             .contains("不认识")
     );
+    let deepin = options(&words(&[
+        "v2026.11.0-rc.6",
+        "--dist",
+        "d",
+        "--glibc",
+        "2.38",
+    ]))
+    .unwrap();
+    assert_eq!(deepin.glibc, "2.38");
+    assert!(
+        options(&words(&[
+            "v2026.11.0-rc.6",
+            "--dist",
+            "d",
+            "--glibc",
+            "2.38.1"
+        ]))
+        .unwrap_err()
+        .contains("数字点数字")
+    );
+    assert!(options(&words(&["v2026.11.0-rc.6", "--dist", "d", "--glibc"])).is_err());
 }
 
 #[test]
@@ -172,12 +194,12 @@ fn the_parts_are_found_per_arch_and_unpacked_by_kind() {
 
 #[test]
 fn every_nfpm_template_fills_for_both_formats() {
-    let options = options(&words(&["v2026.11.0-rc.6", "--dist", "d"])).unwrap();
+    let default_options = options(&words(&["v2026.11.0-rc.6", "--dist", "d"])).unwrap();
     for (name, _) in PACKAGES {
         let template = read(&root().join(format!("packaging/linux/nfpm/{name}.yaml"))).unwrap();
         for format in FORMATS {
             let values = nfpm_values(
-                &options,
+                &default_options,
                 "arm64",
                 Path::new("/w/aarch64"),
                 Path::new("/r"),
@@ -195,6 +217,48 @@ fn every_nfpm_template_fills_for_both_formats() {
                     "{text}"
                 );
             }
+            if template.contains("@GLIBC@") {
+                assert!(text.contains("libc6 (>= 2.39)"), "{name}: {text}");
+                assert!(
+                    text.contains("libc.so.6(GLIBC_2.39)(64bit)"),
+                    "{name}: {text}"
+                );
+            }
+        }
+    }
+    // Deepin 特供版：同一个模板，填 2.38。
+    let deepin_options = options(&words(&[
+        "v2026.11.0-rc.6",
+        "--dist",
+        "d",
+        "--glibc",
+        "2.38",
+    ]))
+    .unwrap();
+    for (name, _) in PACKAGES {
+        let template = read(&root().join(format!("packaging/linux/nfpm/{name}.yaml"))).unwrap();
+        if !template.contains("@GLIBC@") {
+            continue;
+        }
+        for format in FORMATS {
+            let text = fill(
+                &template,
+                &nfpm_values(
+                    &deepin_options,
+                    "amd64",
+                    Path::new("/w/x86_64"),
+                    Path::new("/r"),
+                    format,
+                ),
+            )
+            .unwrap();
+            assert!(text.contains("libc6 (>= 2.38)"), "{name}: {text}");
+            assert!(
+                text.contains("libc.so.6(GLIBC_2.38)(64bit)"),
+                "{name}: {text}"
+            );
+            assert!(!text.contains("libc6 (>= 2.39)"), "{name}: {text}");
+            assert!(!text.contains("GLIBC_2.39"), "{name}: {text}");
         }
     }
     // 关系照打包施工单 v2 第四节的表：零件要同一版的核心，桌面版提供、互斥、替换三个零件。

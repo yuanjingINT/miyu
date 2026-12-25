@@ -28,7 +28,7 @@ pub const NAMES: [&str; 8] = [
 /// 用法里这几个子命令的那一段。
 pub const USAGE: &str = "cargo xtask dist [--target <系统>] [--out <目录>] [--no-order] [--no-probe] | \
 cargo xtask dist-check <压缩包或者桌面版暂存目录> | cargo xtask packaging <标签> --sums <SHA256SUMS> [--out <目录>] | \
-cargo xtask linux-packages <标签> --dist <零件目录> [--out <目录>] [--nfpm <程序>] [--next] | \
+cargo xtask linux-packages <标签> --dist <零件目录> [--out <目录>] [--nfpm <程序>] [--glibc <版本>] [--next] | \
 cargo xtask install-script | cargo xtask version <年.月.序号> | cargo xtask order-link <cc 的参数>（macOS 排函数的链接器垫片，由 cargo xtask dist 经 cargo 调） | \
 cargo xtask order-seed <目录>（收回 macOS 的起点清单）";
 

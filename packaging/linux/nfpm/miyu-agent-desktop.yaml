@@ -1,7 +1,7 @@
 # Miyu 的桌面版：核心、网页、托盘一个包，写明「提供」三个零件、和它们互斥并替换它们（deb 的 Replaces 加 Conflicts，rpm 的 Obsoletes）。三个零件要同一版。
 # 这个文件是模板（施工 RL-9，打包施工单 v2 第四节），由 `cargo xtask linux-packages` 填好 @…@ 再交给 nfpm 打 deb、rpm；别手改填出来的那份。
 # @PARTS@ 是 xtask 解开零件压缩包的目录（core/、tui/、webui/、applet/、install-<格式>.toml），@CHANNEL@ 是 deb 或者 rpm，@REPO@ 是仓库根。版本照 version_schema: none 原样写：
-# 预发布写成 2026.11.0~rc.6，deb、rpm 都把 ~ 排在正式版前面。依赖照 glibc 2.39 的基线（设计 12：Ubuntu 24.04 起）。
+# 预发布写成 2026.11.0~rc.6，deb、rpm 都把 ~ 排在正式版前面。依赖照 glibc @GLIBC@ 的基线（设计 12：默认 2.39，Ubuntu 24.04 起；Deepin 特供版由 --glibc 填 2.38）。
 name: miyu-agent-desktop
 arch: "@ARCH@"
 platform: linux
@@ -25,7 +25,7 @@ replaces:
 overrides:
   deb:
     depends:
-      - libc6 (>= 2.39)
+      - libc6 (>= @GLIBC@)
       - libgcc-s1
       - libgtk-3-0
     provides:
@@ -34,7 +34,7 @@ overrides:
       - miyu-applet (= @VERSION@)
   rpm:
     depends:
-      - libc.so.6(GLIBC_2.39)(64bit)
+      - libc.so.6(GLIBC_@GLIBC@)(64bit)
       - libgcc_s.so.1()(64bit)
       - libgtk-3.so.0()(64bit)
     provides:
